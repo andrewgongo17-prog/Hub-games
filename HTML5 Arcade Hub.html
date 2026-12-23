@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HTML5 Arcade Hub</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    /* Modais sempre iniciam ocultos */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      padding: 1rem;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    /* Player isolado */
+    #player-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      flex-direction: column;
+      background: #000;
+      width: 100%;
+      height: 100dvh;
+    }
+
+    #player-overlay.open {
+      display: flex;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+
+    /* Animação sutil para card recém-publicado */
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(217, 70, 239, 0.65); }
+      50% { box-shadow: 0 0 0 6px rgba(217, 70, 239, 0); }
+    }
+    .highlight-new {
+      animation: pulseBorder 1.1s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 antialiased selection:bg-violet-500/30 selection:text-violet-200">
+
+  <!-- ===================================================================== -->
+  <!-- CABEÇALHO FIXO                                                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-lg shadow-lg shadow-violet-900/30">
+            🕹️
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold leading-tight tracking-tight text-white sm:text-lg">HTML5 Arcade Hub</h1>
+            <p class="text-[11px] font-medium text-zinc-400">Sua biblioteca local de jogos no navegador</p>
+          </div>
+        </div>
+
+        <!-- Botão Importar (mobile) -->
+        <button
+          id="btn-import-mobile"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white shadow-lg shadow-violet-900/30 transition hover:brightness-110 active:scale-95 sm:hidden"
+        >
+          <span>📁</span>
+          <span>Importar</span>
+        </button>
+      </div>
+
+      <!-- Busca + Botão Importar (desktop) -->
+      <div class="flex items-center gap-2 sm:w-auto sm:flex-1 sm:justify-end">
+        <div class="relative flex-1 sm:max-w-xs">
+          <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500">🔍</span>
+          <input
+            id="search-input"
+            type="search"
+            placeholder="Buscar jogos, autor ou categoria..."
+            class="w-full rounded-xl border border-zinc-800 bg-zinc-900 py-2 pl-8 pr-3 text-xs text-white placeholder-zinc-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 sm:text-sm"
+          />
+        </div>
+
+        <button
+          id="btn-import-desktop"
+          type="button"
+          class="hidden shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-violet-900/30 transition hover:brightness-110 active:scale-95 sm:inline-flex"
+        >
+          <span>📁</span>
+          <span>Importar HTML</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Input invisível para importar arquivos .html / .htm -->
+    <input id="file-import-input" type="file" accept=".html,.htm" multiple class="hidden" />
+
+    <!-- Navegação por Abas (Desktop) -->
+    <nav class="mx-auto hidden max-w-5xl items-center gap-1 px-4 sm:flex" aria-label="Navegação principal">
+      <button data-tab="library" type="button" class="nav-tab-desktop flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition">
+        <span>🎮</span> Baixados
+        <span id="badge-library-desktop" class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">0</span>
+      </button>
+      <button data-tab="favorites" type="button" class="nav-tab-desktop flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition">
+        <span>⭐</span> Favoritos
+        <span id="badge-favorites-desktop" class="rounded-full bg-amber-500/20 px-2 py-0.5 text-[11px] text-amber-300">0</span>
+      </button>
+      <button data-tab="community" type="button" class="nav-tab-desktop flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition">
+        <span>🌐</span> Comunidade
+        <span id="badge-community-desktop" class="rounded-full bg-violet-500/20 px-2 py-0.5 text-[11px] text-violet-300">4</span>
+      </button>
+      <button data-tab="history" type="button" class="nav-tab-desktop flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition">
+        <span>🕘</span> Histórico
+        <span id="badge-history-desktop" class="rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] text-zinc-300">0</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- CONTEÚDO PRINCIPAL                                                    -->
+  <!-- ===================================================================== -->
+  <main class="mx-auto max-w-5xl px-4 pb-28 pt-5 sm:pb-12">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 id="section-title" class="text-lg font-extrabold text-white sm:text-xl">Jogos Baixados</h2>
+        <p id="section-subtitle" class="text-xs text-zinc-400">Seus arquivos HTML5 salvos localmente para jogar offline.</p>
+      </div>
+      <div id="section-actions" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+
+    <div id="content-area"></div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- BARRA DE NAVEGAÇÃO INFERIOR (MOBILE)                                  -->
+  <!-- ===================================================================== -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-4 border-t border-zinc-800/90 bg-zinc-950/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-md sm:hidden" aria-label="Navegação mobile">
+    <button data-tab="library" type="button" class="nav-tab-mobile flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition">
+      <span class="relative text-lg leading-none">
+        🎮
+        <span id="badge-library-mobile" class="absolute -right-3 -top-1 rounded-full bg-zinc-800 px-1 text-[9px] text-zinc-200">0</span>
+      </span>
+      <span>Baixados</span>
+    </button>
+    <button data-tab="favorites" type="button" class="nav-tab-mobile flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition">
+      <span class="relative text-lg leading-none">
+        ⭐
+        <span id="badge-favorites-mobile" class="absolute -right-3 -top-1 rounded-full bg-amber-500/20 px-1 text-[9px] text-amber-300">0</span>
+      </span>
+      <span>Favoritos</span>
+    </button>
+    <button data-tab="community" type="button" class="nav-tab-mobile flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition">
+      <span class="relative text-lg leading-none">
+        🌐
+        <span id="badge-community-mobile" class="absolute -right-3 -top-1 rounded-full bg-violet-500/20 px-1 text-[9px] text-violet-300">4</span>
+      </span>
+      <span>Comunidade</span>
+    </button>
+    <button data-tab="history" type="button" class="nav-tab-mobile flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition">
+      <span class="relative text-lg leading-none">
+        🕘
+        <span id="badge-history-mobile" class="absolute -right-3 -top-1 rounded-full bg-zinc-800 px-1 text-[9px] text-zinc-200">0</span>
+      </span>
+      <span>Histórico</span>
+    </button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- PLAYER ISOLADO EM TELA CHEIA                                          -->
+  <!-- ===================================================================== -->
+  <div id="player-overlay" role="dialog" aria-modal="true" aria-label="Player de jogo">
+    <div id="player-toolbar" class="flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/95 px-3 py-2 text-white transition-all">
+      <div class="flex min-w-0 items-center gap-2">
+        <button id="player-back" type="button" class="inline-flex shrink-0 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-100 hover:bg-zinc-700 active:scale-95">
+          ← Voltar
+        </button>
+        <span id="player-title" class="truncate text-xs font-bold text-zinc-200 sm:text-sm">Jogo</span>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button id="player-fav" type="button" class="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-sm active:scale-95" title="Favoritar">☆</button>
+        <button id="player-reload" type="button" class="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-sm active:scale-95" title="Recarregar">↻</button>
+        <button id="player-fullscreen" type="button" class="inline-flex items-center gap-1 rounded-xl bg-violet-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-violet-500 active:scale-95" title="Tela cheia">
+          <span>⛶</span>
+          <span class="hidden sm:inline">Tela cheia</span>
+        </button>
+        <button id="player-hide-bar" type="button" class="flex h-8 w-8 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-300 active:scale-95" title="Recolher barra">▲</button>
+      </div>
+    </div>
+
+    <!-- Botão flutuante quando a barra está recolhida -->
+    <button
+      id="player-show-bar"
+      type="button"
+      class="fixed right-3 top-2 z-[85] hidden rounded-full border border-zinc-600/80 bg-zinc-900/85 px-3 py-1 text-[11px] font-bold text-white shadow-lg backdrop-blur-sm active:scale-95"
+    >
+      ▼ Menu
+    </button>
+
+    <div class="relative flex-1 bg-black">
+      <iframe
+        id="game-iframe"
+        title="Jogo HTML5"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-pointer-lock"
+        allow="fullscreen; autoplay"
+        class="h-full w-full border-0 bg-black"
+      ></iframe>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMAÇÃO (sem alert/confirm nativo)                       -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="w-full max-w-xs rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-white">Confirmar</h3>
+      <p id="confirm-msg" class="mt-1.5 text-xs leading-relaxed text-zinc-400"></p>
+      <div class="mt-5 flex gap-2">
+        <button id="confirm-cancel" type="button" class="flex-1 rounded-xl border border-zinc-700 bg-zinc-800 py-2.5 text-xs font-bold text-zinc-200 transition hover:bg-zinc-700 active:scale-95">Cancelar</button>
+        <button id="confirm-ok" type="button" class="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white transition hover:bg-rose-500 active:scale-95">Remover</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL PUBLICAR NA COMUNIDADE                                          -->
+  <!-- ===================================================================== -->
+  <div id="publish-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="publish-modal-title">
+    <div class="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-4 shadow-2xl sm:p-6">
+      <div class="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 id="publish-modal-title" class="text-base font-extrabold text-white sm:text-lg">🚀 Publicar na Comunidade</h3>
+          <p class="mt-0.5 text-xs text-zinc-400">Compartilhe seu jogo HTML5 na aba Comunidade.</p>
+        </div>
+        <button id="publish-close" type="button" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-sm font-bold text-zinc-300 hover:text-white active:scale-95" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="publish-form" class="space-y-4" novalidate>
+        <!-- Nome do jogo (Obrigatório) -->
+        <div>
+          <label for="pub-title" class="mb-1 block text-xs font-semibold text-zinc-200">
+            Nome do jogo <span class="text-rose-400">*</span>
+          </label>
+          <input
+            id="pub-title"
+            type="text"
+            maxlength="60"
+            placeholder="Ex.: Cinzas do Reino"
+            class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+          />
+          <p id="pub-title-err" class="mt-1 hidden text-[11px] font-medium text-rose-400">Informe o nome do jogo (obrigatório).</p>
+        </div>
+
+        <!-- Nome do autor (Obrigatório) -->
+        <div>
+          <label for="pub-author" class="mb-1 block text-xs font-semibold text-zinc-200">
+            Nome do autor <span class="text-rose-400">*</span>
+          </label>
+          <input
+            id="pub-author"
+            type="text"
+            maxlength="40"
+            placeholder="Ex.: Seu nome ou estúdio"
+            class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+          />
+          <p id="pub-author-err" class="mt-1 hidden text-[11px] font-medium text-rose-400">Informe o nome do autor (obrigatório).</p>
+        </div>
+
+        <!-- Descrição curta (Opcional) -->
+        <div>
+          <label for="pub-desc" class="mb-1 block text-xs font-semibold text-zinc-200">
+            Descrição curta <span class="text-zinc-500">(opcional)</span>
+          </label>
+          <textarea
+            id="pub-desc"
+            rows="2"
+            maxlength="160"
+            placeholder="Conte rapidamente como se joga..."
+            class="w-full resize-none rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+          ></textarea>
+        </div>
+
+        <!-- Categoria e Ícone -->
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label for="pub-category" class="mb-1 block text-xs font-semibold text-zinc-200">
+              Categoria <span class="text-zinc-500">(opcional)</span>
+            </label>
+            <select
+              id="pub-category"
+              class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm text-white outline-none transition focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
+            >
+              <option value="Arcade">Arcade</option>
+              <option value="Ação">Ação</option>
+              <option value="RPG">RPG</option>
+              <option value="Estratégia">Estratégia</option>
+              <option value="Puzzle">Puzzle</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+
+          <div>
+            <span class="mb-1 block text-xs font-semibold text-zinc-200">Ícone <span class="text-zinc-500">(opcional)</span></span>
+            <div id="pub-emoji-picker" class="flex flex-wrap gap-1.5 rounded-xl border border-zinc-700 bg-zinc-950 p-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Origem do jogo -->
+        <div class="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3">
+          <span class="mb-2 block text-xs font-semibold text-zinc-200">Origem do jogo <span class="text-rose-400">*</span></span>
+          <div class="mb-3 grid grid-cols-2 gap-2">
+            <button type="button" data-pub-src="upload" class="pub-src-btn rounded-xl border border-violet-500 bg-violet-600/20 py-2 text-xs font-bold text-violet-200 transition">
+              📁 Enviar .HTML
+            </button>
+            <button type="button" data-pub-src="library" class="pub-src-btn rounded-xl border border-zinc-700 bg-zinc-900 py-2 text-xs font-bold text-zinc-400 transition">
+              🎮 Dos Baixados
+            </button>
+          </div>
+
+          <!-- Upload -->
+          <div id="pub-src-upload-wrap">
+            <input id="pub-file-input" type="file" accept=".html,.htm" class="hidden" />
+            <button id="pub-pick-file" type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-900/80 px-3 py-3 text-xs font-semibold text-zinc-300 transition hover:border-violet-500 hover:text-white active:scale-[0.99]">
+              <span>⬆</span>
+              <span id="pub-file-label">Selecionar arquivo .html ou .htm</span>
+            </button>
+          </div>
+
+          <!-- Biblioteca -->
+          <div id="pub-src-library-wrap" class="hidden">
+            <select
+              id="pub-library-select"
+              class="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-violet-500"
+            ></select>
+          </div>
+          <p id="pub-source-err" class="mt-1.5 hidden text-[11px] font-medium text-rose-400">Selecione um arquivo HTML ou um jogo da sua biblioteca.</p>
+        </div>
+
+        <!-- Botões -->
+        <div class="flex gap-2 pt-1">
+          <button id="publish-cancel" type="button" class="flex-1 rounded-xl border border-zinc-700 bg-zinc-800 py-2.5 text-xs font-bold text-zinc-200 transition hover:bg-zinc-700 active:scale-95">
+            Cancelar
+          </button>
+          <button id="publish-submit" type="submit" disabled class="flex-1 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 py-2.5 text-xs font-bold text-white shadow-lg shadow-violet-900/30 transition hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45">
+            Publicar agora
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Container de Toasts -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-20 left-1/2 z-[90] flex w-[92vw] max-w-sm -translate-x-1/2 flex-col items-center gap-2 sm:bottom-6"></div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT COMPLETO                                                   -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. UTILITÁRIOS
+    // =========================================================================
+    const formatBytes = (bytes) => {
+      if (!bytes || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB'];
+      const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    };
+
+    const formatDate = (ts) => {
+      if (!ts) return '—';
+      try {
+        return new Date(ts).toLocaleString('pt-BR', {
+          day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return '—';
+      }
+    };
+
+    const cleanTitle = (filename) =>
+      String(filename || 'Sem título')
+        .replace(/\.html?$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .trim() || 'Jogo HTML5';
+
+    const COVER_GRADIENTS = [
+      'linear-gradient(135deg,#3b0764,#6d28d9)',
+      'linear-gradient(135deg,#0c4a6e,#0284c7)',
+      'linear-gradient(135deg,#14532d,#16a34a)',
+      'linear-gradient(135deg,#7c2d12,#ea580c)',
+      'linear-gradient(135deg,#831843,#db2777)',
+      'linear-gradient(135deg,#1e1b4b,#4338ca)'
+    ];
+
+    const getCoverStyle = (str) => {
+      let hash = 0;
+      const s = String(str || '');
+      for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) | 0;
+      return `background: ${COVER_GRADIENTS[Math.abs(hash) % COVER_GRADIENTS.length]};`;
+    };
+
+    const escapeHtml = (str) =>
+      String(str || '').replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+
+    const showToast = (msg, type = 'info') => {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const palette = {
+        success: 'border-emerald-500/50 bg-emerald-950/95 text-emerald-100',
+        error: 'border-rose-500/50 bg-rose-950/95 text-rose-100',
+        info: 'border-zinc-700 bg-zinc-900/95 text-zinc-100'
+      };
+      el.className = `pointer-events-auto flex w-full items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-2xl transition-all duration-300 ${palette[type] || palette.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2900);
+    };
+
+    // Modal de confirmação baseado em Promise
+    let confirmResolver = null;
+    const askConfirm = (title, msg, okLabel = 'Remover') => new Promise((resolve) => {
+      confirmResolver = resolve;
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      document.getElementById('confirm-ok').textContent = okLabel;
+      document.getElementById('confirm-modal').classList.add('open');
+    });
+
+    const closeConfirm = (result) => {
+      document.getElementById('confirm-modal').classList.remove('open');
+      if (confirmResolver) {
+        const fn = confirmResolver;
+        confirmResolver = null;
+        fn(result);
+      }
+    };
+
+    document.getElementById('confirm-cancel').addEventListener('click', () => closeConfirm(false));
+    document.getElementById('confirm-ok').addEventListener('click', () => closeConfirm(true));
+    document.getElementById('confirm-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'confirm-modal') closeConfirm(false);
+    });
+
+    // =========================================================================
+    // 2. ARMAZENAMENTO (IndexedDB v2 com fallback em localStorage)
+    // =========================================================================
+    const DB_NAME = 'html5_arcade_hub_db';
+    const DB_VER = 2;
+    const LS_GAMES = 'arcade_hub_games_v1';
+    const LS_HISTORY = 'arcade_hub_history_v1';
+    const LS_COMMUNITY = 'arcade_hub_community_v1';
+    let db = null;
+    let useFallback = false;
+
+    const getLsKey = (store) => {
+      if (store === 'games') return LS_GAMES;
+      if (store === 'community') return LS_COMMUNITY;
+      return LS_HISTORY;
+    };
+
+    const openDB = () => new Promise((resolve) => {
+      if (!('indexedDB' in window)) {
+        useFallback = true;
+        return resolve(null);
+      }
+      try {
+        const req = indexedDB.open(DB_NAME, DB_VER);
+        req.onupgradeneeded = (e) => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('games')) d.createObjectStore('games', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('history')) d.createObjectStore('history', { keyPath: 'id' });
+          if (!d.objectStoreNames.contains('community')) d.createObjectStore('community', { keyPath: 'id' });
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = () => { useFallback = true; resolve(null); };
+      } catch {
+        useFallback = true;
+        resolve(null);
+      }
+    });
+
+    const dbGetAll = (store) => new Promise((resolve) => {
+      if (useFallback || !db) {
+        try {
+          const raw = localStorage.getItem(getLsKey(store));
+          return resolve(raw ? JSON.parse(raw) : []);
+        } catch { return resolve([]); }
+      }
+      try {
+        const tx = db.transaction(store, 'readonly');
+        const req = tx.objectStore(store).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      } catch { resolve([]); }
+    });
+
+    const dbPut = (store, item) => new Promise((resolve) => {
+      if (useFallback || !db) {
+        dbGetAll(store).then((list) => {
+          const idx = list.findIndex((x) => x.id === item.id);
+          if (idx >= 0) list[idx] = item; else list.push(item);
+          try { localStorage.setItem(getLsKey(store), JSON.stringify(list)); } catch {}
+          resolve();
+        });
+        return;
+      }
+      try {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch { resolve(); }
+    });
+
+    const dbDelete = (store, id) => new Promise((resolve) => {
+      if (useFallback || !db) {
+        dbGetAll(store).then((list) => {
+          const next = list.filter((x) => x.id !== id);
+          try { localStorage.setItem(getLsKey(store), JSON.stringify(next)); } catch {}
+          resolve();
+        });
+        return;
+      }
+      try {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch { resolve(); }
+    });
+
+    const dbClear = (store) => new Promise((resolve) => {
+      if (useFallback || !db) {
+        try { localStorage.setItem(getLsKey(store), '[]'); } catch {}
+        return resolve();
+      }
+      try {
+        const tx = db.transaction(store, 'readwrite');
+        tx.objectStore(store).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      } catch { resolve(); }
+    });
+
+    // =========================================================================
+    // 3. JOGOS EMBUTIDOS DA COMUNIDADE (4 JOGOS COMPLETOS)
+    // =========================================================================
+    const SNAKE_HTML = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Cobra Neon</title><style>*{box-sizing:border-box;user-select:none}body{margin:0;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#09090b;color:#fff;font-family:system-ui,sans-serif;gap:12px}canvas{background:#111827;border:2px solid #22d3ee;border-radius:12px;box-shadow:0 0 24px rgba(34,211,238,.25);max-width:92vw;touch-action:none}.hud{display:flex;gap:18px;font-weight:700;font-size:14px}.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px}.btn{height:50px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#fff;font-size:18px;font-weight:700}.btn:active{background:#0ea5e9}</style></head><body><div class="hud"><span>🐍 Pontos: <b id="s">0</b></span><span>Recorde: <b id="h">0</b></span></div><canvas id="c" width="320" height="320"></canvas><div class="pad"><div></div><button class="btn" onclick="setDir(0,-1)">▲</button><div></div><button class="btn" onclick="setDir(-1,0)">◀</button><button class="btn" onclick="reset()">↻</button><button class="btn" onclick="setDir(1,0)">▶</button><div></div><button class="btn" onclick="setDir(0,1)">▼</button><div></div></div><script>const c=document.getElementById('c'),x=c.getContext('2d'),G=16,T=20;let sn,d,nd,f,sc,hi=+localStorage.getItem('sn_hi')||0,dead=false;document.getElementById('h').textContent=hi;function food(){f={x:Math.floor(Math.random()*G),y:Math.floor(Math.random()*G)};if(sn.some(p=>p.x===f.x&&p.y===f.y))food()}function reset(){sn=[{x:8,y:8},{x:7,y:8}];d={x:1,y:0};nd={x:1,y:0};sc=0;dead=false;document.getElementById('s').textContent=0;food()}function setDir(a,b){if(a===-d.x&&b===-d.y)return;nd={x:a,y:b}}window.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='w')setDir(0,-1);if(e.key==='ArrowDown'||e.key==='s')setDir(0,1);if(e.key==='ArrowLeft'||e.key==='a')setDir(-1,0);if(e.key==='ArrowRight'||e.key==='d')setDir(1,0);if(e.key===' ')reset()});reset();setInterval(()=>{if(dead)return;d=nd;const nh={x:(sn[0].x+d.x+G)%G,y:(sn[0].y+d.y+G)%G};if(sn.some(p=>p.x===nh.x&&p.y===nh.y)){dead=true;x.fillStyle='rgba(0,0,0,.65)';x.fillRect(0,0,320,320);x.fillStyle='#f43f5e';x.font='bold 24px system-ui';x.textAlign='center';x.fillText('FIM DE JOGO',160,155);x.fillStyle='#fff';x.font='14px system-ui';x.fillText('Toque em ↻ para jogar',160,185);return}sn.unshift(nh);if(nh.x===f.x&&nh.y===f.y){sc+=10;document.getElementById('s').textContent=sc;if(sc>hi){hi=sc;localStorage.setItem('sn_hi',hi);document.getElementById('h').textContent=hi}food()}else sn.pop();x.fillStyle='#0f172a';x.fillRect(0,0,320,320);x.fillStyle='#f43f5e';x.beginPath();x.arc(f.x*T+10,f.y*T+10,7,0,7);x.fill();sn.forEach((p,i)=>{x.fillStyle=i?'#06b6d4':'#67e8f9';x.fillRect(p.x*T+2,p.y*T+2,T-4,T-4)})},120);<\/script></body></html>`;
+
+    const FLAPPY_HTML = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Flappy Pixel</title><style>*{box-sizing:border-box;user-select:none}body{margin:0;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0c4a6e;color:#fff;font-family:system-ui,sans-serif}canvas{background:linear-gradient(#38bdf8,#bae6fd);border:3px solid #facc15;border-radius:14px;max-width:94vw;max-height:82dvh;touch-action:none}.tip{margin-top:10px;font-size:13px;opacity:.9}</style></head><body><canvas id="c" width="320" height="460"></canvas><div class="tip">Toque na tela ou Espaço para voar</div><script>const c=document.getElementById('c'),x=c.getContext('2d');let by,bv,pipes,sc,hi=+localStorage.getItem('fl_hi')||0,st=0,f=0;function reset(){by=220;bv=0;pipes=[];sc=0;f=0;st=0}function flap(){if(st===0){st=1;bv=-7}else if(st===1){bv=-7}else reset()}c.addEventListener('pointerdown',flap);window.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();flap()}});reset();function loop(){requestAnimationFrame(loop);x.fillStyle='#38bdf8';x.fillRect(0,0,320,460);x.fillStyle='#22c55e';x.fillRect(0,430,320,30);if(st===1){f++;bv+=0.38;by+=bv;if(f%92===0){pipes.push({x:320,g:90+Math.random()*180,p:false})}pipes.forEach(p=>{p.x-=2.4;if(!p.p&&p.x<60){p.p=true;sc++;if(sc>hi){hi=sc;localStorage.setItem('fl_hi',hi)}}if(80>p.x&&56<p.x+48&&(by-12<p.g||by+12>p.g+115))st=2});pipes=pipes.filter(p=>p.x>-60);if(by>420||by<0)st=2}pipes.forEach(p=>{x.fillStyle='#16a34a';x.fillRect(p.x,0,48,p.g);x.fillRect(p.x,p.g+115,48,460);x.fillStyle='#4ade80';x.fillRect(p.x+4,0,8,p.g);x.fillRect(p.x+4,p.g+115,8,460)});x.fillStyle='#facc15';x.beginPath();x.arc(70,by,12,0,7);x.fill();x.fillStyle='#000';x.fillRect(74,by-5,4,4);x.fillStyle='#fff';x.font='bold 24px system-ui';x.textAlign='center';x.fillText(sc,160,42);x.font='12px system-ui';x.fillText('Recorde: '+hi,160,60);if(st!==1){x.fillStyle='rgba(0,0,0,.55)';x.fillRect(40,180,240,90);x.fillStyle='#fff';x.font='bold 18px system-ui';x.fillText(st===0?'TOQUE PARA COMEÇAR':'FIM DE JOGO',160,220);x.font='13px system-ui';x.fillText('Toque para reiniciar',160,248)}}loop();<\/script></body></html>`;
+
+    const BREAKOUT_HTML = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Breakout Retro</title><style>*{box-sizing:border-box;user-select:none}body{margin:0;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#111827;color:#fff;font-family:system-ui,sans-serif;gap:8px}canvas{background:#030712;border:2px solid #a855f7;border-radius:12px;max-width:94vw;touch-action:none}.hud{font-weight:700;font-size:14px}</style></head><body><div class="hud">🧱 Pontos: <b id="s">0</b> • Vidas: <b id="l">3</b></div><canvas id="c" width="320" height="420"></canvas><script>const c=document.getElementById('c'),x=c.getContext('2d');let px,bx,by,vx,vy,br,sc,li,msg='';function reset(){px=125;bx=160;by=320;vx=3.1;vy=-3.4;sc=0;li=3;msg='';br=[];for(let r=0;r<5;r++)for(let k=0;k<7;k++)br.push({x:10+k*43,y:34+r*22,w:38,h:16,a:1,col:['#f43f5e','#fb923c','#facc15','#4ade80','#38bdf8'][r]});upd()}function upd(){document.getElementById('s').textContent=sc;document.getElementById('l').textContent=li}c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();px=((e.clientX-r.left)/r.width)*320-35;px=Math.max(0,Math.min(250,px))});c.addEventListener('pointerdown',()=>{if(msg)reset()});window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')px=Math.max(0,px-24);if(e.key==='ArrowRight')px=Math.min(250,px+24);if(e.key===' '&&msg)reset()});reset();function loop(){requestAnimationFrame(loop);x.fillStyle='#030712';x.fillRect(0,0,320,420);if(!msg){bx+=vx;by+=vy;if(bx<7||bx>313)vx=-vx;if(by<7)vy=-vy;if(by>388&&by<404&&bx>px&&bx<px+70){vy=-Math.abs(vy);vx=(bx-(px+35))*0.11}if(by>420){li--;upd();if(li<=0)msg='FIM DE JOGO';else{bx=160;by=320;vy=-3.4}}br.forEach(b=>{if(b.a&&bx>b.x&&bx<b.x+b.w&&by>b.y&&by<b.y+b.h){b.a=0;vy=-vy;sc+=10;upd()}});if(br.every(b=>!b.a))msg='VITÓRIA!'}br.forEach(b=>{if(b.a){x.fillStyle=b.col;x.fillRect(b.x,b.y,b.w,b.h)}});x.fillStyle='#e2e8f0';x.fillRect(px,392,70,10);x.fillStyle='#f472b6';x.beginPath();x.arc(bx,by,7,0,7);x.fill();if(msg){x.fillStyle='rgba(0,0,0,.7)';x.fillRect(0,160,320,90);x.fillStyle='#fff';x.font='bold 22px system-ui';x.textAlign='center';x.fillText(msg,160,200);x.font='13px system-ui';x.fillText('Toque para reiniciar',160,226)}}loop();<\/script></body></html>`;
+
+    const TTT_HTML = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jogo da Velha IA</title><style>*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0f172a;color:#fff;font-family:system-ui,sans-serif;gap:14px}.g{display:grid;grid-template-columns:repeat(3,88px);gap:8px}.cell{height:88px;border-radius:14px;border:2px solid #334155;background:#1e293b;color:#38bdf8;font-size:38px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer}.cell.o{color:#f472b6}button{padding:10px 20px;border:0;border-radius:12px;background:#7c3aed;color:#fff;font-weight:700;cursor:pointer}</style></head><body><h2 id="t">Sua vez (X)</h2><div class="g" id="g"></div><button onclick="reset()">Reiniciar</button><script>let b,over;const W=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];function win(p){return W.some(a=>a.every(i=>b[i]===p))}function reset(){b=Array(9).fill('');over=false;document.getElementById('t').textContent='Sua vez (X)';draw()}function draw(){const g=document.getElementById('g');g.innerHTML='';b.forEach((v,i)=>{const d=document.createElement('div');d.className='cell '+(v==='O'?'o':'');d.textContent=v;d.onclick=()=>play(i);g.appendChild(d)})}function play(i){if(over||b[i])return;b[i]='X';if(win('X')){over=true;document.getElementById('t').textContent='Você venceu! 🎉';draw();return}if(b.every(Boolean)){over=true;document.getElementById('t').textContent='Empate!';draw();return}let m=b.findIndex((v,k)=>!v&&(b[k]='O',win('O')?(b[k]='',true):(b[k]='',false)));if(m<0)m=b.findIndex((v,k)=>!v&&(b[k]='X',win('X')?(b[k]='',true):(b[k]='',false)));if(m<0&&!b[4])m=4;if(m<0)m=b.findIndex(v=>!v);b[m]='O';if(win('O')){over=true;document.getElementById('t').textContent='IA venceu!';}else if(b.every(Boolean)){over=true;document.getElementById('t').textContent='Empate!';}draw()}reset();<\/script></body></html>`;
+
+    const COMMUNITY_GAMES = [
+      {
+        id: 'comm-snake',
+        title: 'Cobra Neon',
+        author: 'Arcade Dev',
+        category: 'Arcade',
+        desc: 'Clássico da cobrinha em estilo neon com botões touch e recorde salvo.',
+        icon: '🐍',
+        html: SNAKE_HTML,
+        size: new Blob([SNAKE_HTML]).size
+      },
+      {
+        id: 'comm-flappy',
+        title: 'Flappy Pixel',
+        author: 'PixelForge',
+        category: 'Ação',
+        desc: 'Desvie dos canos tocando na tela. Leve, rápido e viciante.',
+        icon: '🐥',
+        html: FLAPPY_HTML,
+        size: new Blob([FLAPPY_HTML]).size
+      },
+      {
+        id: 'comm-breakout',
+        title: 'Breakout Retro',
+        author: 'RetroLab',
+        category: 'Arcade',
+        desc: 'Quebre todos os blocos deslizando o dedo pela tela.',
+        icon: '🧱',
+        html: BREAKOUT_HTML,
+        size: new Blob([BREAKOUT_HTML]).size
+      },
+      {
+        id: 'comm-ttt',
+        title: 'Jogo da Velha IA',
+        author: 'LogicBR',
+        category: 'Puzzle',
+        desc: 'Desafie uma inteligência artificial rápida em partidas diretas.',
+        icon: '⭕',
+        html: TTT_HTML,
+        size: new Blob([TTT_HTML]).size
+      }
+    ];
+
+    // =========================================================================
+    // 4. ESTADO DA APLICAÇÃO
+    // =========================================================================
+    let activeTab = 'library'; // 'library' | 'favorites' | 'community' | 'history'
+    let searchQuery = '';
+    let games = [];
+    let history = [];
+    let publishedGames = [];
+    let highlightedCommunityId = null;
+    let currentPlayingGame = null;
+    let currentBlobUrl = null;
+
+    // =========================================================================
+    // 5. AÇÕES DE JOGOS (IMPORTAR, BAIXAR, FAVORITAR, REMOVER, PLAYER)
+    // =========================================================================
+    const loadState = async () => {
+      games = (await dbGetAll('games')).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+      history = (await dbGetAll('history')).sort((a, b) => (b.at || 0) - (a.at || 0));
+      publishedGames = (await dbGetAll('community')).sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+      updateBadges();
+      render();
+    };
+
+    const updateBadges = () => {
+      const lib = games.length;
+      const fav = games.filter((g) => g.favorite).length;
+      const comm = COMMUNITY_GAMES.length + publishedGames.length;
+      const hist = history.length;
+
+      const set = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = v;
+      };
+      set('badge-library-desktop', lib);
+      set('badge-favorites-desktop', fav);
+      set('badge-community-desktop', comm);
+      set('badge-history-desktop', hist);
+      set('badge-library-mobile', lib);
+      set('badge-favorites-mobile', fav);
+      set('badge-community-mobile', comm);
+      set('badge-history-mobile', hist);
+    };
+
+    const addHistory = async (title, source, size) => {
+      const entry = {
+        id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        source,
+        size: size || 0,
+        at: Date.now()
+      };
+      await dbPut('history', entry);
+      history.unshift(entry);
+      updateBadges();
+    };
+
+    const importFiles = async (fileList) => {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let imported = 0;
+
+      for (const file of files) {
+        if (!/\.html?$/i.test(file.name)) {
+          showToast(`"${file.name}" não é um arquivo .html/.htm`, 'error');
+          continue;
+        }
+        try {
+          const html = await file.text();
+          const title = cleanTitle(file.name);
+          const game = {
+            id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            title,
+            filename: file.name,
+            html,
+            size: file.size || new Blob([html]).size,
+            icon: '🎮',
+            source: 'Importado',
+            favorite: false,
+            addedAt: Date.now(),
+            lastPlayedAt: null
+          };
+          await dbPut('games', game);
+          games.unshift(game);
+          await addHistory(title, 'Importado', game.size);
+          imported++;
+        } catch {
+          showToast(`Erro ao ler "${file.name}".`, 'error');
+        }
+      }
+
+      if (imported > 0) {
+        updateBadges();
+        showToast(`${imported} jogo(s) importado(s) com sucesso!`, 'success');
+        if (activeTab !== 'library') setTab('library');
+        else render();
+      }
+    };
+
+    const saveCommunityGame = async (commGame) => {
+      const existing = games.find((g) => g.communityId === commGame.id);
+      if (existing) {
+        showToast(`"${commGame.title}" já está nos Baixados.`, 'info');
+        return existing;
+      }
+      const game = {
+        id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        communityId: commGame.id,
+        title: commGame.title,
+        author: commGame.author || 'Comunidade',
+        html: commGame.html,
+        size: commGame.size || new Blob([commGame.html]).size,
+        icon: commGame.icon || '🎮',
+        source: 'Comunidade',
+        favorite: false,
+        addedAt: Date.now(),
+        lastPlayedAt: null
+      };
+      await dbPut('games', game);
+      games.unshift(game);
+      await addHistory(commGame.title, 'Comunidade', game.size);
+      updateBadges();
+      showToast(`"${commGame.title}" salvo na sua biblioteca!`, 'success');
+      render();
+      return game;
+    };
+
+    const toggleFavorite = async (id) => {
+      const g = games.find((x) => x.id === id);
+      if (!g) return;
+      g.favorite = !g.favorite;
+      await dbPut('games', g);
+      updateBadges();
+      if (currentPlayingGame && currentPlayingGame.id === id) {
+        document.getElementById('player-fav').textContent = g.favorite ? '⭐' : '☆';
+      }
+      showToast(g.favorite ? `"${g.title}" favoritado!` : `"${g.title}" removido dos favoritos.`, 'info');
+      render();
+    };
+
+    const toggleFavoriteFromCommunity = async (commGame) => {
+      let saved = games.find((g) => g.communityId === commGame.id);
+      if (!saved) {
+        saved = await saveCommunityGame(commGame);
+      }
+      if (saved) await toggleFavorite(saved.id);
+    };
+
+    const removeGame = async (id) => {
+      const g = games.find((x) => x.id === id);
+      if (!g) return;
+      const ok = await askConfirm('Remover jogo', `Deseja remover "${g.title}" da sua biblioteca local?`, 'Remover');
+      if (!ok) return;
+      await dbDelete('games', id);
+      games = games.filter((x) => x.id !== id);
+      updateBadges();
+      showToast(`"${g.title}" removido.`, 'info');
+      render();
+    };
+
+    const removePublishedGame = async (id) => {
+      const g = publishedGames.find((x) => x.id === id);
+      if (!g) return;
+      const ok = await askConfirm('Excluir publicação', `Deseja remover "${g.title}" da aba Comunidade?`, 'Excluir');
+      if (!ok) return;
+      await dbDelete('community', id);
+      publishedGames = publishedGames.filter((x) => x.id !== id);
+      updateBadges();
+      showToast(`"${g.title}" removido da Comunidade.`, 'info');
+      render();
+    };
+
+    const clearHistory = async () => {
+      if (!history.length) return;
+      const ok = await askConfirm('Limpar histórico', 'Deseja apagar todo o registro de downloads e importações?', 'Limpar');
+      if (!ok) return;
+      await dbClear('history');
+      history = [];
+      updateBadges();
+      showToast('Histórico limpo.', 'info');
+      render();
+    };
+
+    // Player isolado
+    const openPlayer = async (game) => {
+      if (!game || !game.html) {
+        showToast('Este jogo não possui código HTML válido.', 'error');
+        return;
+      }
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+      currentPlayingGame = game;
+      const blob = new Blob([game.html], { type: 'text/html;charset=utf-8' });
+      currentBlobUrl = URL.createObjectURL(blob);
+
+      const saved = games.find((x) => x.id === game.id);
+      if (saved) {
+        saved.lastPlayedAt = Date.now();
+        await dbPut('games', saved);
+      }
+
+      document.getElementById('player-title').textContent = game.title || 'Jogo';
+      document.getElementById('player-fav').textContent = saved && saved.favorite ? '⭐' : '☆';
+      document.getElementById('player-toolbar').classList.remove('hidden');
+      document.getElementById('player-show-bar').classList.add('hidden');
+      document.getElementById('game-iframe').src = currentBlobUrl;
+      document.getElementById('player-overlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    };
+
+    const closePlayer = () => {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      document.getElementById('game-iframe').src = 'about:blank';
+      if (currentBlobUrl) {
+        URL.revokeObjectURL(currentBlobUrl);
+        currentBlobUrl = null;
+      }
+      currentPlayingGame = null;
+      document.getElementById('player-overlay').classList.remove('open');
+      document.body.style.overflow = '';
+      render();
+    };
+
+    document.getElementById('player-back').addEventListener('click', closePlayer);
+    document.getElementById('player-reload').addEventListener('click', () => {
+      if (currentBlobUrl) {
+        document.getElementById('game-iframe').src = currentBlobUrl;
+      }
+    });
+    document.getElementById('player-fav').addEventListener('click', () => {
+      if (!currentPlayingGame) return;
+      const saved = games.find((x) => x.id === currentPlayingGame.id);
+      if (saved) toggleFavorite(saved.id);
+      else showToast('Baixe o jogo para favoritar.', 'info');
+    });
+    document.getElementById('player-fullscreen').addEventListener('click', () => {
+      const el = document.getElementById('player-overlay');
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else if (el.requestFullscreen) {
+        el.requestFullscreen().catch(() => {
+          showToast('Use o botão ▲ para recolher a barra e ganhar mais tela.', 'info');
+        });
+      } else {
+        showToast('Tela cheia nativa não suportada neste navegador.', 'info');
+      }
+    });
+    document.getElementById('player-hide-bar').addEventListener('click', () => {
+      document.getElementById('player-toolbar').classList.add('hidden');
+      document.getElementById('player-show-bar').classList.remove('hidden');
+    });
+    document.getElementById('player-show-bar').addEventListener('click', () => {
+      document.getElementById('player-toolbar').classList.remove('hidden');
+      document.getElementById('player-show-bar').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 6. MODAL PUBLICAR NA COMUNIDADE
+    // =========================================================================
+    const PUB_EMOJIS = ['🕹️', '⚔️', '🚀', '🧩', '🐉', '👾', '🏎️', '🛡️'];
+    let pubSelectedEmoji = '🕹️';
+    let pubSourceMode = 'upload'; // 'upload' | 'library'
+    let pubUploadedHtml = '';
+    let pubUploadedSize = 0;
+
+    const renderEmojiPicker = () => {
+      const wrap = document.getElementById('pub-emoji-picker');
+      wrap.innerHTML = '';
+      PUB_EMOJIS.forEach((em) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = em;
+        b.className = `flex h-8 w-8 items-center justify-center rounded-lg text-base transition ${
+          em === pubSelectedEmoji ? 'bg-violet-600 ring-2 ring-violet-300' : 'bg-zinc-900 hover:bg-zinc-800'
+        }`;
+        b.addEventListener('click', () => {
+          pubSelectedEmoji = em;
+          renderEmojiPicker();
+        });
+        wrap.appendChild(b);
+      });
+    };
+
+    const hasValidPublishSource = () => {
+      if (pubSourceMode === 'upload') return pubUploadedHtml.length > 0;
+      const pickedId = document.getElementById('pub-library-select').value;
+      return Boolean(pickedId && games.some((g) => g.id === pickedId));
+    };
+
+    const updatePublishSubmitState = () => {
+      const titleOk = document.getElementById('pub-title').value.trim().length > 0;
+      const authorOk = document.getElementById('pub-author').value.trim().length > 0;
+      const sourceOk = hasValidPublishSource();
+      document.getElementById('publish-submit').disabled = !(titleOk && authorOk && sourceOk);
+      if (titleOk) document.getElementById('pub-title-err').classList.add('hidden');
+      if (authorOk) document.getElementById('pub-author-err').classList.add('hidden');
+      if (sourceOk) document.getElementById('pub-source-err').classList.add('hidden');
+    };
+
+    const setPubSourceMode = (mode) => {
+      pubSourceMode = mode;
+      document.querySelectorAll('.pub-src-btn').forEach((btn) => {
+        const act = btn.dataset.pubSrc === mode;
+        btn.className = `pub-src-btn rounded-xl border py-2 text-xs font-bold transition ${
+          act ? 'border-violet-500 bg-violet-600/20 text-violet-200' : 'border-zinc-700 bg-zinc-900 text-zinc-400'
+        }`;
+      });
+      document.getElementById('pub-src-upload-wrap').classList.toggle('hidden', mode !== 'upload');
+      document.getElementById('pub-src-library-wrap').classList.toggle('hidden', mode !== 'library');
+      updatePublishSubmitState();
+    };
+
+    const openPublishModal = () => {
+      document.getElementById('publish-form').reset();
+      pubSelectedEmoji = '🕹️';
+      pubUploadedHtml = '';
+      pubUploadedSize = 0;
+      document.getElementById('pub-file-label').textContent = 'Selecionar arquivo .html ou .htm';
+      document.getElementById('pub-title-err').classList.add('hidden');
+      document.getElementById('pub-author-err').classList.add('hidden');
+      document.getElementById('pub-source-err').classList.add('hidden');
+
+      const sel = document.getElementById('pub-library-select');
+      sel.innerHTML = '';
+      if (games.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'Nenhum jogo em Baixados';
+        sel.appendChild(opt);
+      } else {
+        games.forEach((g) => {
+          const opt = document.createElement('option');
+          opt.value = g.id;
+          opt.textContent = `${g.icon || '🎮'} ${g.title} (${formatBytes(g.size)})`;
+          sel.appendChild(opt);
+        });
+      }
+
+      renderEmojiPicker();
+      setPubSourceMode('upload');
+      updatePublishSubmitState();
+      document.getElementById('publish-modal').classList.add('open');
+      setTimeout(() => document.getElementById('pub-title').focus(), 80);
+    };
+
+    const closePublishModal = () => {
+      document.getElementById('publish-modal').classList.remove('open');
+    };
+
+    document.getElementById('publish-close').addEventListener('click', closePublishModal);
+    document.getElementById('publish-cancel').addEventListener('click', closePublishModal);
+    document.getElementById('publish-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'publish-modal') closePublishModal();
+    });
+    document.getElementById('pub-title').addEventListener('input', updatePublishSubmitState);
+    document.getElementById('pub-author').addEventListener('input', updatePublishSubmitState);
+    document.getElementById('pub-library-select').addEventListener('change', updatePublishSubmitState);
+    document.querySelectorAll('.pub-src-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setPubSourceMode(btn.dataset.pubSrc));
+    });
+    document.getElementById('pub-pick-file').addEventListener('click', () => {
+      document.getElementById('pub-file-input').click();
+    });
+    document.getElementById('pub-file-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!/\.html?$/i.test(file.name)) {
+        showToast('Selecione um arquivo .html ou .htm válido.', 'error');
+        return;
+      }
+      try {
+        pubUploadedHtml = await file.text();
+        pubUploadedSize = file.size || new Blob([pubUploadedHtml]).size;
+        document.getElementById('pub-file-label').textContent = `✓ ${file.name} (${formatBytes(pubUploadedSize)})`;
+        document.getElementById('pub-source-err').classList.add('hidden');
+        if (!document.getElementById('pub-title').value.trim()) {
+          document.getElementById('pub-title').value = cleanTitle(file.name);
+        }
+        updatePublishSubmitState();
+      } catch {
+        showToast('Erro ao ler o arquivo selecionado.', 'error');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('publish-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('pub-title').value.trim();
+      const author = document.getElementById('pub-author').value.trim();
+      const desc = document.getElementById('pub-desc').value.trim() || 'Jogo publicado pela comunidade.';
+      const category = document.getElementById('pub-category').value || 'Outro';
+
+      let valid = true;
+      if (!title) {
+        document.getElementById('pub-title-err').classList.remove('hidden');
+        valid = false;
+      }
+      if (!author) {
+        document.getElementById('pub-author-err').classList.remove('hidden');
+        valid = false;
+      }
+
+      let html = '';
+      let size = 0;
+      if (pubSourceMode === 'upload') {
+        html = pubUploadedHtml;
+        size = pubUploadedSize;
+      } else {
+        const pickedId = document.getElementById('pub-library-select').value;
+        const picked = games.find((g) => g.id === pickedId);
+        if (picked) {
+          html = picked.html;
+          size = picked.size || new Blob([html]).size;
+        }
+      }
+
+      if (!html) {
+        document.getElementById('pub-source-err').classList.remove('hidden');
+        valid = false;
+      }
+      if (!valid) return;
+
+      const entry = {
+        id: `pub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        title,
+        author,
+        desc,
+        category,
+        icon: pubSelectedEmoji,
+        html,
+        size: size || new Blob([html]).size,
+        isUserPublished: true,
+        publishedAt: Date.now()
+      };
+
+      await dbPut('community', entry);
+      publishedGames.unshift(entry);
+      highlightedCommunityId = entry.id;
+      updateBadges();
+      closePublishModal();
+      showToast(`"${title}" publicado na Comunidade!`, 'success');
+      if (activeTab !== 'community') {
+        setTab('community');
+      } else {
+        render();
+      }
+      setTimeout(() => {
+        if (highlightedCommunityId === entry.id) {
+          highlightedCommunityId = null;
+          render();
+        }
+      }, 3200);
+    });
+
+    // =========================================================================
+    // 7. RENDERIZAÇÃO DAS ABAS
+    // =========================================================================
+    const renderEmpty = (icon, title, subtitle) => `
+      <div class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 px-6 py-14 text-center">
+        <div class="mb-3 text-4xl">${icon}</div>
+        <h3 class="text-sm font-bold text-white sm:text-base">${escapeHtml(title)}</h3>
+        <p class="mt-1 max-w-xs text-xs text-zinc-400">${escapeHtml(subtitle)}</p>
+      </div>
+    `;
+
+    const setTab = (tab) => {
+      activeTab = tab;
+      document.querySelectorAll('.nav-tab-desktop').forEach((btn) => {
+        const isAct = btn.dataset.tab === tab;
+        btn.classList.toggle('border-violet-500', isAct);
+        btn.classList.toggle('text-white', isAct);
+        btn.classList.toggle('border-transparent', !isAct);
+        btn.classList.toggle('text-zinc-400', !isAct);
+      });
+      document.querySelectorAll('.nav-tab-mobile').forEach((btn) => {
+        const isAct = btn.dataset.tab === tab;
+        btn.classList.toggle('bg-violet-600/15', isAct);
+        btn.classList.toggle('text-violet-300', isAct);
+        btn.classList.toggle('text-zinc-400', !isAct);
+      });
+      render();
+    };
+
+    const renderGameCard = (g) => {
+      const card = document.createElement('div');
+      card.className = 'flex flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/80 shadow-lg transition hover:border-zinc-700';
+      card.innerHTML = `
+        <div class="relative flex h-24 items-center justify-center" style="${getCoverStyle(g.title)}">
+          <span class="text-4xl drop-shadow">${g.icon || '🎮'}</span>
+          <span class="absolute left-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-zinc-200 backdrop-blur-sm">${escapeHtml(g.source || 'Local')}</span>
+          <button data-fav class="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-base backdrop-blur-sm active:scale-95" title="Favoritar">${g.favorite ? '⭐' : '☆'}</button>
+        </div>
+        <div class="flex flex-1 flex-col justify-between p-3.5">
+          <div>
+            <h3 class="truncate text-sm font-bold text-white">${escapeHtml(g.title)}</h3>
+            <p class="mt-0.5 text-[11px] text-zinc-400">${formatBytes(g.size)} • ${g.lastPlayedAt ? `Jogado ${formatDate(g.lastPlayedAt)}` : `Adicionado ${formatDate(g.addedAt)}`}</p>
+          </div>
+          <div class="mt-3 flex items-center gap-2">
+            <button data-play class="flex-1 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3 py-2 text-xs font-bold text-white transition hover:brightness-110 active:scale-95">▶ Jogar</button>
+            <button data-del class="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-xs text-rose-400 transition hover:bg-zinc-700 active:scale-95" title="Remover">🗑</button>
+          </div>
+        </div>
+      `;
+      card.querySelector('[data-play]').addEventListener('click', () => openPlayer(g));
+      card.querySelector('[data-fav]').addEventListener('click', () => toggleFavorite(g.id));
+      card.querySelector('[data-del]').addEventListener('click', () => removeGame(g.id));
+      return card;
+    };
+
+    const render = () => {
+      const area = document.getElementById('content-area');
+      const titleEl = document.getElementById('section-title');
+      const subEl = document.getElementById('section-subtitle');
+      const actionsEl = document.getElementById('section-actions');
+      const q = searchQuery.trim().toLowerCase();
+      actionsEl.innerHTML = '';
+
+      // ABA: BAIXADOS
+      if (activeTab === 'library') {
+        titleEl.textContent = 'Jogos Baixados';
+        subEl.textContent = 'Seus arquivos HTML5 salvos localmente para jogar offline.';
+        const list = games.filter((g) =>
+          g.title.toLowerCase().includes(q) ||
+          (g.author || '').toLowerCase().includes(q) ||
+          (g.source || '').toLowerCase().includes(q)
+        );
+        if (!list.length) {
+          area.innerHTML = renderEmpty('🎮', q ? 'Nenhum jogo encontrado' : 'Sua biblioteca está vazia', q ? 'Tente outro termo na busca.' : 'Toque em "Importar HTML" para adicionar seus jogos ou baixe na aba Comunidade.');
+          return;
+        }
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
+        list.forEach((g) => grid.appendChild(renderGameCard(g)));
+        area.innerHTML = '';
+        area.appendChild(grid);
+        return;
+      }
+
+      // ABA: FAVORITOS
+      if (activeTab === 'favorites') {
+        titleEl.textContent = 'Favoritos';
+        subEl.textContent = 'Acesso rápido aos jogos que você marcou com estrela.';
+        const list = games.filter((g) => g.favorite && g.title.toLowerCase().includes(q));
+        if (!list.length) {
+          area.innerHTML = renderEmpty('⭐', 'Nenhum favorito ainda', 'Toque na estrela de qualquer jogo para ele aparecer aqui.');
+          return;
+        }
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3';
+        list.forEach((g) => grid.appendChild(renderGameCard(g)));
+        area.innerHTML = '';
+        area.appendChild(grid);
+        return;
+      }
+
+      // ABA: COMUNIDADE
+      if (activeTab === 'community') {
+        titleEl.textContent = 'Comunidade HTML5';
+        subEl.textContent = 'Jogos prontos para jogar, baixar ou publicados por você.';
+        const pubBtn = document.createElement('button');
+        pubBtn.type = 'button';
+        pubBtn.className = 'inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-violet-900/30 transition hover:brightness-110 active:scale-95';
+        pubBtn.innerHTML = '<span>🚀</span><span>Publicar Jogo</span>';
+        pubBtn.addEventListener('click', openPublishModal);
+        actionsEl.appendChild(pubBtn);
+
+        const allCommunity = [...publishedGames, ...COMMUNITY_GAMES];
+        const list = allCommunity.filter((g) =>
+          g.title.toLowerCase().includes(q) ||
+          (g.desc || '').toLowerCase().includes(q) ||
+          (g.author || '').toLowerCase().includes(q) ||
+          (g.category || '').toLowerCase().includes(q)
+        );
+        if (!list.length) {
+          area.innerHTML = renderEmpty('🌐', 'Nenhum jogo encontrado', 'Tente outro termo de busca ou publique o seu próprio jogo!');
+          return;
+        }
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 gap-3 sm:grid-cols-2';
+        list.forEach((g) => {
+          const saved = games.find((s) => s.communityId === g.id);
+          const isSaved = !!saved;
+          const isFav = !!(saved && saved.favorite);
+          const isHighlighted = g.id === highlightedCommunityId;
+          const card = document.createElement('div');
+          card.className = `flex flex-col overflow-hidden rounded-2xl border bg-zinc-900/80 shadow-lg transition sm:flex-row ${
+            isHighlighted ? 'highlight-new border-fuchsia-400 ring-2 ring-fuchsia-500/50' : 'border-zinc-800'
+          }`;
+          card.innerHTML = `
+            <div class="relative flex h-24 shrink-0 items-center justify-center sm:h-auto sm:w-28" style="${getCoverStyle(g.title)}">
+              <span class="text-4xl drop-shadow">${g.icon || '🎮'}</span>
+              ${g.isUserPublished ? `<span class="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-bold text-fuchsia-200 backdrop-blur-sm">Publicado por você</span>` : ''}
+            </div>
+            <div class="flex flex-1 flex-col justify-between p-3.5">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="text-sm font-bold text-white">${escapeHtml(g.title)}</h3>
+                  <div class="flex shrink-0 items-center gap-1">
+                    ${g.category ? `<span class="rounded-full bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold text-violet-300">${escapeHtml(g.category)}</span>` : ''}
+                    <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">${formatBytes(g.size)}</span>
+                  </div>
+                </div>
+                <p class="text-[11px] font-medium text-violet-300">por ${escapeHtml(g.author)}</p>
+                <p class="mt-1 text-xs text-zinc-400">${escapeHtml(g.desc || '')}</p>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <button data-play-now class="flex-1 rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white hover:bg-zinc-700 active:scale-95">▶ Jogar</button>
+                <button data-download class="flex-1 rounded-xl ${isSaved ? 'border border-emerald-500/40 bg-emerald-950/60 text-emerald-300' : 'bg-violet-600 text-white hover:bg-violet-500'} px-3 py-2 text-xs font-bold active:scale-95">
+                  ${isSaved ? '✓ Salvo' : '⬇ Baixar'}
+                </button>
+                <button data-fav class="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800/80 text-base active:scale-95" title="Favoritar">${isFav ? '⭐' : '☆'}</button>
+                ${g.isUserPublished ? `<button data-del-pub class="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800/80 text-xs text-rose-400 active:scale-95" title="Excluir publicação">🗑</button>` : ''}
+              </div>
+            </div>
+          `;
+          card.querySelector('[data-play-now]').addEventListener('click', () => openPlayer({ id: saved ? saved.id : `dl-${g.id}`, title: g.title, html: g.html }));
+          card.querySelector('[data-download]').addEventListener('click', () => saveCommunityGame(g));
+          card.querySelector('[data-fav]').addEventListener('click', () => toggleFavoriteFromCommunity(g));
+          if (g.isUserPublished) {
+            card.querySelector('[data-del-pub]').addEventListener('click', () => removePublishedGame(g.id));
+          }
+          grid.appendChild(card);
+        });
+        area.innerHTML = '';
+        area.appendChild(grid);
+        return;
+      }
+
+      // ABA: HISTÓRICO
+      if (activeTab === 'history') {
+        titleEl.textContent = 'Histórico';
+        subEl.textContent = 'Registro de jogos importados e baixados.';
+        if (history.length > 0) {
+          const clr = document.createElement('button');
+          clr.type = 'button';
+          clr.className = 'rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-bold text-rose-300 transition hover:bg-zinc-800 active:scale-95';
+          clr.textContent = 'Limpar histórico';
+          clr.addEventListener('click', clearHistory);
+          actionsEl.appendChild(clr);
+        }
+        const list = history.filter((h) => h.title.toLowerCase().includes(q) || (h.source || '').toLowerCase().includes(q));
+        if (!list.length) {
+          area.innerHTML = renderEmpty('🕘', 'Histórico vazio', 'Os jogos que você importar ou baixar aparecerão registrados aqui.');
+          return;
+        }
+        const wrap = document.createElement('div');
+        wrap.className = 'overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 divide-y divide-zinc-800/80';
+        list.forEach((h) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 px-4 py-3';
+          row.innerHTML = `
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-white">${escapeHtml(h.title)}</p>
+              <p class="text-[11px] text-zinc-400">${escapeHtml(h.source || 'Local')} • ${formatBytes(h.size)}</p>
+            </div>
+            <span class="shrink-0 text-[11px] font-medium text-zinc-500">${formatDate(h.at)}</span>
+          `;
+          wrap.appendChild(row);
+        });
+        area.innerHTML = '';
+        area.appendChild(wrap);
+      }
+    };
+
+    // =========================================================================
+    // 8. EVENTOS GLOBAIS & INICIALIZAÇÃO
+    // =========================================================================
+    document.querySelectorAll('.nav-tab-desktop, .nav-tab-mobile').forEach((btn) => {
+      btn.addEventListener('click', () => setTab(btn.dataset.tab));
+    });
+
+    const triggerImport = () => document.getElementById('file-import-input').click();
+    document.getElementById('btn-import-mobile').addEventListener('click', triggerImport);
+    document.getElementById('btn-import-desktop').addEventListener('click', triggerImport);
+    document.getElementById('file-import-input').addEventListener('change', (e) => {
+      importFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value || '';
+      render();
+    });
+
+    (async () => {
+      await openDB();
+      setTab('library');
+      await loadState();
+    })();
+  </script>
+</body>
+</html>
